@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+    restart: unless-stopped
+
+  weather-station:
+    build: .                           # Assumes Dockerfile is in the same directory
+    container_name: weather-station
+    depends_on:
+      - kafka
+    environment:
+      # Override station identity (adjust as needed for your deployment)
+      STATION_ID: "STATION-001"
+      STATION_GPS_LOCATION: "-1.2921,36.8219"
+      STATION_HIBERNATION_THRESHOLD: "15.0"
+      # Point to Kafka broker using the service name
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+    ports:
+      - "8234:8234"                    # Map host port 8234 to container port 8234
+    volumes:
+      - weather-station-data:/app/data   # Persistent SQLite database
+    restart: unless-stopped
+
+volumes:
+  weather-station-data:
